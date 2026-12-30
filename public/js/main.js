@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const L = window.LOJA, partes = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(p => [p.type, p.value]));
+  const G = window.LOJA.masc ? 'o' : 'a', L = window.LOJA, partes = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(p => [p.type, p.value]));
   const hoje = `${partes.year}-${partes.month}-${partes.day}`, agora = `${partes.hour}:${partes.minute}`, dia = new Date(hoje + 'T12:00:00').getDay();
 
   // aviso temporário: some sozinho depois da data
@@ -14,11 +14,11 @@
     const h = t => t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h');
     if (fechadaAte) e.textContent = L.textoFechada;
     else if (L.feriados.includes(hoje)) e.textContent = 'Hoje pode haver horário especial. Confirme pelo WhatsApp.';
-    else if (faixa) e.textContent = `Aberta agora, até ${h(faixa[1])}`;
+    else if (faixa) e.textContent = `Abert${G} agora, até ${h(faixa[1])}`;
     else {
       const depois = L.horas[dia].find(f => agora < f[0]);
-      if (depois) e.textContent = `Fechada agora. Abre hoje às ${h(depois[0])}`;
-      else { let n = 1; while (!L.horas[(dia + n) % 7].length) n++; e.textContent = `Fechada agora. Abre ${n === 1 ? 'amanhã' : ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][(dia + n) % 7]} às ${h(L.horas[(dia + n) % 7][0][0])}`; }
+      if (depois) e.textContent = `Fechad${G} agora. Abre hoje às ${h(depois[0])}`;
+      else { let n = 1; while (!L.horas[(dia + n) % 7].length) n++; e.textContent = `Fechad${G} agora. Abre ${n === 1 ? 'amanhã' : ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][(dia + n) % 7]} às ${h(L.horas[(dia + n) % 7][0][0])}`; }
     }
   });
   $$('[data-dias]').forEach(e => { if (e.dataset.dias.includes(dia)) e.classList.add('hoje'); });
