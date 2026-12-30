@@ -11,7 +11,7 @@
   const fechadaAte = L.fechadaAte && hoje + 'T' + agora < L.fechadaAte;
   $$('[data-estado]').forEach(e => {
     const faixa = L.horas[dia].find(f => agora >= f[0] && agora < f[1]);
-    const h = t => t.replace(':00', 'h').replace(':', 'h');
+    const h = t => t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h');
     if (fechadaAte) e.textContent = L.textoFechada;
     else if (L.feriados.includes(hoje)) e.textContent = 'Hoje pode haver horário especial. Confirme pelo WhatsApp.';
     else if (faixa) e.textContent = `Aberta agora, até ${h(faixa[1])}`;
@@ -25,23 +25,28 @@
 
   const form = $('[data-pedido]');
   if (!form) return;
+  const min = fechadaAte ? L.fechadaAte.slice(0, 10) : hoje;
   const veio = new URLSearchParams(location.search);
   $$('input[type=radio],input[type=checkbox]', form).forEach(i => { if (veio.getAll(i.name).includes(i.value)) i.checked = true; });
-  $$('input[type=date]', form).forEach(i => { i.min = hoje; });
+  $$('input[type=date]', form).forEach(i => { i.min = min; });
+  $$('select', form).forEach(i => { const v = veio.get(i.name); if (v && [...i.options].some(o => o.value === v)) i.value = v; });
   const grupos = $$('[data-campo]', form);
   const valor = g => { const c = $$('input:checked', g).map(i => i.value); if (c.length) return c.join(', '); const t = $('input:not([type=radio]):not([type=checkbox]),select,textarea', g); const v = t ? t.value.trim() : ''; return t && t.type === 'date' && v ? v.split('-').reverse().join('/') : v; };
-  const texto = () => [form.dataset.pedido, '', ...grupos.map(g => [g.dataset.campo, valor(g)]).filter(x => x[1]).map(x => `${x[0]}: ${x[1]}`)].join('\n');
+  const val = n => { const g = grupos.find(x => x.dataset.campo === n); return g ? valor(g) : ''; };
+  // cada loja pode ter seu jeito de montar a mensagem (window.MONTA, em extra.js)
+  const texto = () => window.MONTA ? form.dataset.pedido + '\n\n' + window.MONTA(grupos, val) : [form.dataset.pedido, '', ...grupos.map(g => [g.dataset.campo, valor(g)]).filter(x => x[1]).map(x => `${x[0]}: ${x[1]}`)].join('\n');
   const previa = $('[data-previa]'), saida = $('[data-saida]');
-  const falta = g => { const d = $('input[type=date]', g); if (g.hasAttribute('data-obrigatorio') && !valor(g)) return 'Preencha este item para continuar.'; return d && d.value && d.value < hoje ? 'Escolha uma data a partir de hoje.' : ''; };
+  const falta = g => { const d = $('input[type=date]', g); if (g.hasAttribute('data-obrigatorio') && !valor(g)) return 'Preencha este item para continuar.'; return d && d.value && d.value < min ? `Escolha uma data a partir de ${min === hoje ? 'hoje' : min.split('-').reverse().slice(0, 2).join('/')}.` : ''; };
   const checa = g => { const m = falta(g), e = $('.erro', g); if (e) e.textContent = m; $$('input,select,textarea', g).forEach(i => i.setAttribute('aria-invalid', String(!!m))); return !m; };
-  const pinta = () => { previa.textContent = texto(); document.dispatchEvent(new CustomEvent('pedido')); };
+  const pinta = () => { if (previa) previa.textContent = texto(); document.dispatchEvent(new CustomEvent('pedido')); };
   form.addEventListener('input', e => { const g = e.target.closest('[data-campo]'); if (g && $('.erro', g)?.textContent) checa(g); saida.textContent = ''; pinta(); });
   form.addEventListener('submit', e => {
     e.preventDefault();
     const ruins = grupos.filter(g => !checa(g));
-    if (ruins.length) { $('input,select,textarea', ruins[0]).focus(); return; }
+    if (ruins.length) { ($('input:not([type=hidden]),select,textarea', ruins[0]) || $('button:not(:disabled)', ruins[0])).focus(); return; }
     const a = Object.assign(document.createElement('a'), { href: `https://wa.me/${L.zap}?text=${encodeURIComponent(texto())}`, target: '_blank', rel: 'noopener noreferrer', textContent: 'abra a conversa por aqui' });
     a.click(); saida.replaceChildren('Mensagem pronta. Toque em enviar no WhatsApp. Se ele não abriu, ', a, '.');
   });
+  window.PEDIDO = { checa, hoje, min };
   pinta();
 })();
